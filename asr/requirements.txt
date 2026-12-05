@@ -1,0 +1,4 @@
+# 快速转写服务（Apple 芯片）。建议装在独立环境：python3 -m venv .venv-asr && .venv-asr/bin/pip install -r asr/requirements.txt
+# 第一次运行会从 Hugging Face 下载 mlx-community/whisper-large-v3-turbo（约 1.6GB）
+mlx-whisper
+numpy

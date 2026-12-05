@@ -1,0 +1,27 @@
+# 密钥与本地配置
+.env
+*.env
+!.env.example
+
+# 运行时数据（队列、日志、数据库、录音缓存）
+state/
+*.log
+*.jsonl
+*.sqlite
+*.sqlite3
+*.db
+
+# 本地素材：立绘、头像、背景、应答音——各用各的，不进仓库
+web/assets/
+assets/
+
+# Python / Node
+__pycache__/
+*.pyc
+.venv*/
+node_modules/
+
+# 本地 whisper 模型
+models/
+
+.DS_Store

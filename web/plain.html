@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语音通话 · 简版</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family:-apple-system,"PingFang SC",sans-serif; background:#101418; color:#dfe7ef;
+         display:flex; flex-direction:column; align-items:center; min-height:100vh; }
+  main { width:min(680px,94vw); display:flex; flex-direction:column; gap:14px; padding:24px 0 40px; }
+  #state { font-size:28px; text-align:center; padding:26px 0; border-radius:16px; background:#1a2129; transition:background .4s; }
+  #state.listening { background:#13301f; } #state.thinking { background:#2d2616; }
+  #state.speaking  { background:#16293d; } #state.reconnecting,#state.fallback { background:#3a1d1d; }
+  #meter { height:5px; border-radius:3px; background:#222b35; overflow:hidden; }
+  #meter>div { height:100%; width:0; background:#4da37a; transition:width .08s; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  button { font-size:15px; padding:9px 16px; border-radius:10px; border:1px solid #31404f; background:#1b242e; color:#dfe7ef; cursor:pointer; }
+  button.primary { background:#1f4632; border-color:#2e6a4a; font-size:17px; }
+  button.danger  { background:#46201f; border-color:#6a2e2c; }
+  button:disabled { opacity:.4; cursor:default; }
+  input { font-size:14px; padding:8px 10px; border-radius:10px; border:1px solid #31404f; background:#141b22; color:#dfe7ef; width:160px; }
+  #log { display:flex; flex-direction:column; gap:8px; }
+  .msg { padding:9px 13px; border-radius:12px; max-width:85%; line-height:1.5; font-size:15px; white-space:pre-wrap; }
+  .me  { align-self:flex-end; background:#24405c; }
+  .agent { align-self:flex-start; background:#223328; }
+  .sys { align-self:center; background:none; color:#6c7a88; font-size:12px; }
+  #obs { color:#8fa0b0; font-size:13px; text-align:center; min-height:1em; }
+  video { width:180px; border-radius:12px; align-self:center; display:none; }
+</style>
+</head>
+<body>
+<main>
+  <div id="state">未通话</div>
+  <div id="meter"><div></div></div>
+  <div class="row">
+    <button id="btnStart" class="primary">开始通话</button>
+    <button id="btnHang" class="danger" disabled>挂断</button>
+    <button id="btnMute" disabled>静音</button>
+  </div>
+  <div class="row">
+    <button id="btnCam" disabled>摄像头</button>
+    <button id="btnComp" disabled>陪伴模式</button>
+    <button id="btnScr" disabled>屏幕共享</button>
+    <input id="film" placeholder="片名（一起看电影）">
+  </div>
+  <div id="obs"></div>
+  <div id="log"></div>
+</main>
+<script type="module">
+import VoiceCall from './voice-call.js';
+
+const $ = id => document.getElementById(id);
+const stateEl = $('state'), meterEl = document.querySelector('#meter>div');
+let call = null, camOn = false, scrOn = false, compOn = false;
+
+const STATE_TEXT = { idle:'未通话', listening:'在听 🎙', thinking:'代理在想……（可能需要一点时间）',
+                     speaking:'代理在说话 🔊', reconnecting:'重连中…' };
+
+function setState(m){ stateEl.textContent = STATE_TEXT[m] || m; stateEl.className = m; }
+function addMsg(cls, text){
+  const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text;
+  $('log').prepend(d);
+}
+function buttons(on){ ['btnHang','btnMute','btnCam','btnComp','btnScr'].forEach(b=>$(b).disabled=!on); $('btnStart').disabled=on; }
+function resetToggles(){ camOn = scrOn = compOn = false;
+  $('btnCam').textContent='摄像头'; $('btnScr').textContent='屏幕共享';
+  $('btnComp').textContent='陪伴模式'; $('btnMute').textContent='静音'; }
+
+$('btnStart').onclick = async () => {
+  call = new VoiceCall({ url: 'ws://127.0.0.1:8780', on: {   // 后端地址，默认本机
+    state: setState,
+    level: v => meterEl.style.width = Math.min(100, v*900) + '%',
+    transcript: m => addMsg('me', m.text),
+    reply: m => addMsg('agent', m.text),
+    observation: m => $('obs').textContent = '👁 ' + m.content,
+    nothingHeard: () => addMsg('sys','（没听清，再说一次？）'),
+    interrupted: () => addMsg('sys','（你打断了回复）'),
+    reconnecting: () => addMsg('sys','（断线，自动重连中…）'),
+    resumed: () => addMsg('sys','（接回来了，同一通）'),
+    error: e => addMsg('sys','⚠ ' + e),
+    closed: () => { setState('idle'); buttons(false); resetToggles(); },
+  }});
+  resetToggles();
+  try { await call.start(); buttons(true); }
+  catch (e) { addMsg('sys', '⚠ 启动失败：' + (e.message || e) + '（多半是麦克风权限）'); }
+};
+$('btnHang').onclick = () => { call?.hangup(); setState('idle'); buttons(false); resetToggles(); };
+$('btnMute').onclick = async () => { await call.setMuted(!call.muted); $('btnMute').textContent = call.muted ? '取消静音' : '静音'; };
+$('btnCam').onclick = async () => {
+  camOn = !camOn;
+  if (camOn) { await call.enableVideo(); } else { call.disableVideo(); }
+  $('btnCam').textContent = camOn ? '关摄像头' : '摄像头';
+};
+$('btnComp').onclick = () => {
+  compOn = !compOn; call.setVideoMode(compOn ? 'companion' : 'live');
+  $('btnComp').textContent = compOn ? '退出陪伴' : '陪伴模式';
+};
+$('btnScr').onclick = async () => {
+  scrOn = !scrOn;
+  if (scrOn) { await call.enableScreen(); const t=$('film').value.trim(); if (t) call.setWatchTitle(t); }
+  else { call.disableVideo(); call.setWatchTitle(''); }
+  $('btnScr').textContent = scrOn ? '停止共享' : '屏幕共享';
+};
+$('film').onchange = () => { if (scrOn) call.setWatchTitle($('film').value.trim()); };
+</script>
+</body>
+</html>
