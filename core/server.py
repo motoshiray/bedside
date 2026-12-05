@@ -531,7 +531,8 @@ def gate_log(reason: str, transcript: str, audio: dict | None) -> None:
     try:
         with open(GATE_LOG, "a") as f:
             f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "why": reason,
-                                "heard": transcript, **(audio or {})}, ensure_ascii=False) + "\n")
+                                **({"heard": transcript} if transcript else {}), **(audio or {})},
+                               ensure_ascii=False) + "\n")
     except OSError:
         pass
 
@@ -727,7 +728,7 @@ async def answer_turn(ws, call: Call, http: aiohttp.ClientSession, pcm: bytes, s
         if not supplied_text:
             why = gate_reason(transcript, LAST_AUDIO)
             if why:
-                gate_log(why, transcript, LAST_AUDIO)
+                gate_log(why, "" if night else transcript, LAST_AUDIO)   # 夜里被拦的只留原因，不留文字
                 if night:
                     await notify_adapter(http, {"type": "night_fragment", "call_session_id": call.id, **call.night, "why": why})
                 return                      # 静默：不显示、不交给回复端

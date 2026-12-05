@@ -64,6 +64,7 @@ Required Notice: Copyright (c) 2026 tianyupaipai-cmd (https://github.com/tianyup
 
 **夜间陪伴**（本仓库新做的，上游没有；网页第六张模式卡）：
 - 耳朵整夜开着，录音不落盘。用户**清楚地说话或点名**（`PAIVOICE_WAKE_HINTS`）→ 唤醒代理；含糊的、梦话、太短的、没转出字的 → 只记成「声音碎片 ×N」，**不分类、不判断**。
+- **夜里被拒的片段只留计数和原因，不留文字**：本机的日志（`voice_audio.log` / `voice_rejected.log` / `voice_gate.log`）里也只有「night_fragment + 把握度/音量」，不记那句被听成了什么。被点名或清楚说话、真正唤醒了代理的那句是对话，照常记。（通话页面上会临时显示转写，不存，关掉页面就没了。）
 - 按用户设的间隔（± 一点随机）给代理一张摘要，只有数字，写着「默认不出声」。
 - 耳朵断过（断线、电脑睡眠）要如实写「这几段没在听」。
 - 夜里代理没接上时不放固定留言；只有被点名时才放一声应答音。网页那边音量自动调低。
@@ -76,7 +77,7 @@ Required Notice: Copyright (c) 2026 tianyupaipai-cmd (https://github.com/tianyup
 依赖：Python 3.11+（`aiohttp`、`websockets`、`faster-whisper`；视觉另需能访问你配置的多模态模型），macOS 或 Linux，一个现代浏览器。
 
 ```bash
-cp .env.example .env        # 填 TTS 地址、唤醒词等
+cp .env.example .env        # 什么都不填也能先跑通（代理的回话只出文字）；要听声音再填 TTS 地址
 pip install aiohttp websockets faster-whisper
 # 可选，Apple 芯片强烈建议：快速转写装在独立环境里（第一次运行会下载约 1.6GB 模型）
 python3 -m venv .venv-asr && .venv-asr/bin/pip install -r asr/requirements.txt
@@ -84,6 +85,8 @@ python3 -m venv .venv-asr && .venv-asr/bin/pip install -r asr/requirements.txt
 open http://localhost:8781  # 点「开始通话」，允许麦克风
 ./start_voicecall.sh stop
 ```
+
+启动脚本只管 bedside 自己起的进程（认命令行里的仓库路径）。端口被别的程序占着时，它只报冲突、不会去关对方，按提示在 `.env` 里换个端口就行。
 
 ### 让终端里的代理接电话
 

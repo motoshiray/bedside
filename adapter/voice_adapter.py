@@ -141,7 +141,6 @@ async def handle_turn(request: web.Request) -> web.Response:
         return web.json_response({"reply": ""})
     audio = turn.get("audio")
     grade = audio_grade(audio)
-    log_line(AUDIO_LOG, {"id": turn_id, "heard": transcript, "grade": grade, **(audio or {})})
     small = too_small_to_wake(transcript)
     halluc = is_hallucination(transcript)
     if turn.get("night") and not NIGHT["on"]:
@@ -152,12 +151,15 @@ async def handle_turn(request: web.Request) -> web.Response:
         # 夜里只有「清楚地说话」或点名才唤醒代理；含糊的、梦话、太短的都只计数（只计数不判断）
         named = any(w in transcript.lower() for w in WAKE_HINTS)
         if halluc or not (named or (grade == "clear" and not small)):
-            log_line(REJECTED, {"id": turn_id, "heard": transcript, "why": "night_fragment", "grade": grade,
+            # 夜里被拒的片段只留计数和原因，不留转写文字（录音本来就不存；半夜听成的那句话也不该留下来）
+            log_line(AUDIO_LOG, {"id": turn_id, "night_fragment": True, "grade": grade, **(audio or {})})
+            log_line(REJECTED, {"id": turn_id, "why": "night_fragment", "grade": grade,
                                 **({"audio": audio} if audio else {})})
             night_fragment("unclear")
             return web.json_response({"reply": ""})
         NIGHT["voice"] += 1
         NIGHT["last_sound"] = time.time()
+    log_line(AUDIO_LOG, {"id": turn_id, "heard": transcript, "grade": grade, **(audio or {})})
     background = grade == "background" and transcript.strip() not in ACK_WORDS \
         and not any(w in transcript.lower() for w in WAKE_HINTS)
     if small or halluc or background:
